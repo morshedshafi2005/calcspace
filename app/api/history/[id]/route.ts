@@ -1,6 +1,4 @@
-
 import { NextRequest, NextResponse } from "next/server";
-import type { ResultSetHeader } from "mysql2";
 import pool from "@/lib/db";
 import { verifySession } from "@/lib/auth";
 
@@ -37,13 +35,13 @@ export async function DELETE(
       );
     }
 
-    const [result] = await pool.execute<ResultSetHeader>(
+    const result = await pool.query(
       `DELETE FROM calculation_history
-       WHERE history_id = ? AND user_id = ?`,
+       WHERE history_id = $1 AND user_id = $2`,
       [historyId, payload.userId]
     );
 
-    if (result.affectedRows === 0) {
+    if (result.rowCount === 0) {
       return NextResponse.json(
         { success: false, message: "History not found." },
         { status: 404 }

@@ -1,17 +1,18 @@
-
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
-    const [rows] = await pool.query(
-      "SELECT DATABASE() AS databaseName"
+    const result = await pool.query(
+      "SELECT current_database() AS database_name"
     );
 
     return NextResponse.json({
       success: true,
-      message: "MySQL connected successfully!",
-      data: rows,
+      message: "PostgreSQL connected successfully!",
+      data: result.rows,
     });
   } catch (error) {
     console.error("Database connection error:", error);
@@ -19,7 +20,7 @@ export async function GET() {
     return NextResponse.json(
       {
         success: false,
-        message: "MySQL connection failed",
+        message: "PostgreSQL connection failed",
       },
       { status: 500 }
     );

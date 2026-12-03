@@ -1,10 +1,8 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { verifySession } from "@/lib/auth";
 import pool from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
 
-interface UserRow extends RowDataPacket {
+interface UserRow {
   user_id: number;
   name: string;
   email: string;
@@ -30,12 +28,12 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const [rows] = await pool.execute<UserRow[]>(
-      "SELECT user_id, name, email FROM users WHERE user_id = ?",
+    const result = await pool.query<UserRow>(
+      "SELECT user_id, name, email FROM users WHERE user_id = $1",
       [payload.userId]
     );
 
-    const user = rows[0];
+    const user = result.rows[0];
 
     if (!user) {
       return NextResponse.json({

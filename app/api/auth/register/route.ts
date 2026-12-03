@@ -1,7 +1,5 @@
-
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import pool from "@/lib/db";
 
 export async function POST(request: Request) {
@@ -33,12 +31,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const [existingUsers] = await pool.execute<RowDataPacket[]>(
-  "SELECT user_id FROM users WHERE email = ?",
-  [email]
-);
+    const existing = await pool.query<{ user_id: number }>(
+      "SELECT user_id FROM users WHERE email = $1",
+      [email]
+    );
 
-if (existingUsers.length > 0) {
+    if (existing.rows.length > 0) {
       return NextResponse.json(
         { success: false, message: "Email already registered." },
         { status: 409 }
@@ -47,8 +45,8 @@ if (existingUsers.length > 0) {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    const [result] = await pool.execute<ResultSetHeader>(
-      "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+    const inserted = await pool.query<{ user_id: number }>(
+      "INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING user_id",
       [name, email, passwordHash]
     );
 
@@ -56,11 +54,19 @@ if (existingUsers.length > 0) {
       {
         success: true,
         message: "Account created successfully!",
-        userId: result.insertId,
+        userId: inserted.rows[0].user_id,
       },
       { status: 201 }
     );
   } catch (error) {
+    // 23505 = PostgreSQL "unique violation" (email already exists)
+    if ((error as { code?: string }).code === "23505") {
+      return NextResponse.json(
+        { success: false, message: "Email already registered." },
+        { status: 409 }
+      );
+    }
+
     console.error("Registration error:", error);
 
     return NextResponse.json(
@@ -69,4 +75,3 @@ if (existingUsers.length > 0) {
     );
   }
 }
-

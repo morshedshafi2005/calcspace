@@ -1,10 +1,8 @@
-
 import { NextRequest, NextResponse } from "next/server";
-import { RowDataPacket, ResultSetHeader } from "mysql2";
 import pool from "@/lib/db";
 import { verifySession } from "@/lib/auth";
 
-interface HistoryRow extends RowDataPacket {
+interface HistoryRow {
   history_id: number;
   expression: string;
   result: string;
@@ -37,11 +35,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const [rows] = await pool.execute<HistoryRow[]>(
+    const result = await pool.query<HistoryRow>(
       `SELECT history_id, expression, result,
               calculation_type, created_at
        FROM calculation_history
-       WHERE user_id = ?
+       WHERE user_id = $1
        ORDER BY created_at DESC
        LIMIT 100`,
       [userId]
@@ -49,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      history: rows,
+      history: result.rows,
     });
   } catch (error) {
     console.error("History fetch error:", error);
@@ -101,18 +99,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const [insertResult] = await pool.execute<ResultSetHeader>(
+    const inserted = await pool.query<{ history_id: number }>(
       `INSERT INTO calculation_history
        (user_id, expression, result, calculation_type)
-       VALUES (?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4)
+       RETURNING history_id`,
       [userId, expression, result, calculationType]
     );
 
-    return NextResponse.json({
-      success: true,
-      message: "Calculation saved!",
-      historyId: insertResult.insertId,
-    }, { status: 201 });
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Calculation saved!",
+        historyId: inserted.rows[0].history_id,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("History save error:", error);
 

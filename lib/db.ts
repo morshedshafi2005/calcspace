@@ -1,22 +1,19 @@
+import { Pool } from "pg";
 
-import mysql from "mysql2/promise";
+const connectionString = process.env.DATABASE_URL;
 
-const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
+if (!connectionString) {
+  throw new Error("DATABASE_URL is missing");
+}
 
-  ssl: process.env.DB_SSL_CA
-    ? {
-        ca: process.env.DB_SSL_CA,
-        rejectUnauthorized: true,
-      }
-    : undefined,
-
-  waitForConnections: true,
-  connectionLimit: 10,
+const pool = new Pool({
+  connectionString,
+  ssl: {
+    rejectUnauthorized: false,
+  },
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
 });
 
 export default pool;

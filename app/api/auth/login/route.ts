@@ -1,11 +1,9 @@
-
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { createSession } from "@/lib/auth";
-import type { RowDataPacket } from "mysql2";
 
-interface UserRow extends RowDataPacket {
+interface UserRow {
   user_id: number;
   name: string;
   email: string;
@@ -28,12 +26,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const [rows] = await pool.execute<UserRow[]>(
-      "SELECT user_id, name, email, password_hash FROM users WHERE email = ?",
+    const result = await pool.query<UserRow>(
+      "SELECT user_id, name, email, password_hash FROM users WHERE email = $1",
       [email.trim().toLowerCase()]
     );
 
-    const user = rows[0];
+    const user = result.rows[0];
 
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       return NextResponse.json(
